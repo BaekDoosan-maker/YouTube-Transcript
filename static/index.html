@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>YouTube Transcript</title>
+  <meta name="description" content="유튜브 영상의 자막을 스크립트로 추출합니다." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23FF0033'/%3E%3Cpath d='M9.5 7.5v9l7-4.5z' fill='white'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M9.5 7.5v9l7-4.5z" /></svg>
+        </span>
+        <span class="brand-name">YouTube Transcript</span>
+      </a>
+      <span class="topbar-note">공개 자막 기반 · 무료</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <h1>유튜브 영상을 스크립트로</h1>
+      <p class="hero-sub">영상 URL을 붙여넣으면 한국어·영어 자막을 전체 텍스트로 추출합니다.</p>
+
+      <form id="form" class="search" autocomplete="off" novalidate>
+        <div class="search-field">
+          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a3.5 3.5 0 0 0 5 0l3-3a3.54 3.54 0 0 0-5-5l-.5.5M14 10a3.5 3.5 0 0 0-5 0l-3 3a3.54 3.54 0 0 0 5 5l.5-.5"/></svg>
+          <input id="url" type="text" inputmode="url" spellcheck="false"
+                 placeholder="https://www.youtube.com/watch?v=…  ·  youtu.be/…  ·  /shorts/…"
+                 aria-label="유튜브 영상 URL" />
+          <button type="button" id="clear" class="icon-btn" aria-label="입력 지우기" hidden>
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <div class="search-actions">
+          <div class="segmented" role="radiogroup" aria-label="자막 언어">
+            <label><input type="radio" name="lang" value="auto" checked /><span>자동</span></label>
+            <label><input type="radio" name="lang" value="ko" /><span>한국어</span></label>
+            <label><input type="radio" name="lang" value="en" /><span>English</span></label>
+          </div>
+          <button id="submit" type="submit" class="btn btn-primary">
+            <span class="spinner" aria-hidden="true"></span>
+            <span class="btn-label">스크립트 추출</span>
+          </button>
+        </div>
+      </form>
+      <p class="hint">자동: 한국어 자막을 우선 찾고, 없으면 영어 자막을 가져옵니다. 직접 등록된 자막이 자동 생성 자막보다 우선합니다.</p>
+    </section>
+
+    <div id="alert" class="alert" role="alert" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>
+      <div>
+        <strong id="alert-title">자막을 가져올 수 없습니다</strong>
+        <p id="alert-msg"></p>
+      </div>
+    </div>
+
+    <!-- Loading skeleton -->
+    <section id="skeleton" class="result" hidden aria-busy="true" aria-label="불러오는 중">
+      <aside class="card video-card">
+        <div class="sk sk-thumb"></div>
+        <div class="video-body">
+          <div class="sk sk-line w80"></div>
+          <div class="sk sk-line w50"></div>
+          <div class="sk sk-line w60"></div>
+        </div>
+      </aside>
+      <div class="card transcript-card">
+        <div class="toolbar"><div class="sk sk-line w30"></div></div>
+        <div class="transcript-body">
+          <div class="sk sk-line w95"></div><div class="sk sk-line w85"></div>
+          <div class="sk sk-line w90"></div><div class="sk sk-line w70"></div>
+          <div class="sk sk-line w95"></div><div class="sk sk-line w60"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Result -->
+    <section id="result" class="result" hidden>
+      <aside class="card video-card">
+        <a id="thumb-link" class="thumb" target="_blank" rel="noopener">
+          <img id="thumb" alt="" />
+          <span class="thumb-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9.5 7.5v9l7-4.5z"/></svg></span>
+        </a>
+        <div class="video-body">
+          <h2 id="v-title" class="video-title"></h2>
+          <a id="v-author" class="video-author" target="_blank" rel="noopener"></a>
+          <div class="badges">
+            <span id="v-lang" class="badge"></span>
+            <span id="v-kind" class="badge badge-muted"></span>
+          </div>
+          <dl class="stats">
+            <div><dt>글자 수</dt><dd id="s-chars">0</dd></div>
+            <div><dt>공백 제외</dt><dd id="s-chars-ns">0</dd></div>
+            <div><dt>문장 구간</dt><dd id="s-segs">0</dd></div>
+            <div><dt>길이</dt><dd id="s-dur">0:00</dd></div>
+          </dl>
+          <p id="v-avail" class="avail"></p>
+        </div>
+      </aside>
+
+      <div class="card transcript-card">
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <h3>스크립트</h3>
+            <label class="switch">
+              <input type="checkbox" id="ts-toggle" checked />
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+              <span class="switch-label">타임스탬프</span>
+            </label>
+          </div>
+          <div class="toolbar-right">
+            <button id="copy" class="btn btn-ghost" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>
+              <span>전체 복사</span>
+            </button>
+            <button id="download" class="btn btn-ghost" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>
+              <span>TXT 다운로드</span>
+            </button>
+          </div>
+        </div>
+        <div id="transcript" class="transcript-body" tabindex="0"></div>
+      </div>
+    </section>
+
+    <section id="empty" class="empty">
+      <div class="steps">
+        <div class="step"><span>1</span><p>유튜브 영상 · Shorts · youtu.be 링크 복사</p></div>
+        <div class="step"><span>2</span><p>위 입력창에 붙여넣고 언어 선택</p></div>
+        <div class="step"><span>3</span><p>스크립트 복사 또는 TXT로 저장</p></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      영상 제작자가 공개한 자막만 사용합니다. 추출한 스크립트는 개인 학습·참고용으로 이용하고, 저작권과 YouTube 이용약관을 준수해주세요.
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
